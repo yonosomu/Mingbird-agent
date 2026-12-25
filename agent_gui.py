@@ -3177,6 +3177,11 @@ class AgentGUI:
                 else:
                     _cfg["local_backend"] = {"type": "openai", "base_url": _base,
                                              "api_key": key.get().strip()}
+                    # Preserve CLI opt-ins only when saving the same normalized endpoint.
+                    if _base == _cur_base:
+                        for option in ("replay_reasoning", "preserve_thinking"):
+                            if _lb.get(option) is True:
+                                _cfg["local_backend"][option] = True
             # 命令输出精简三态进 config 层(agent 子进程同源读取)
             _slim_pick = _slim_rev.get(slim_var.get(), None)
             _cfg["slim_output"] = ("auto" if _slim_pick is None
