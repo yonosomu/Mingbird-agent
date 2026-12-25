@@ -1,24 +1,55 @@
-# 🐦 Mingbird
+# Mingbird fork — local tool-call history fix
 
-**A local-first agent harness that finishes real tasks on the machine you already own — 2–9B models on integrated graphics.**
+This fork of [Mingbird](https://github.com/Mingbird/Mingbird-agent) fixes
+[issue #9](https://github.com/Mingbird/Mingbird-agent/issues/9) in the CLI.
+When a local model called a tool, the CLI dropped the model's
+`reasoning_content` from the next request. With the fix enabled, the CLI
+keeps that field with the original tool call when it sends the result back.
 
-[中文版](README_zh.md) · Apache-2.0 · Windows 10/11 · Linux & macOS (experimental) · Offline-first
+**The fix is off by default.** [Enable it in your local configuration](#enable-the-fix)
+and [run the CLI from this fork](#run-this-fork). The installers
+linked below come from the upstream project.
 
-> **Same 2B model: 0.017 → 0.821. The harness was the problem.**
->
-> You've been told local models need a big discrete GPU. On an ordinary laptop — integrated graphics, 16–32 GB of RAM — the same 2–9B models that stall in cloud-style frameworks deliver finished files here, because the failures you have seen are harness defects, not model defects. Measured end to end; all 288 result cells public. And nothing about your work ever leaves the machine.
->
-> **It holds at every size, too.** A second study ran five real agent tools — Mingbird and four competitors, all as shipped — on the same eighteen fresh tasks across four open models from 0.75B to 4.7B: 360 runs, judged only by what actually lands on disk. Mingbird finished first at every model size, from 0.664 vs the best rival's 0.186 at 0.75B to 0.968 vs 0.893 at 4.7B. [Second paper →](https://doi.org/10.48550/arXiv.2611.21407)
+## Enable the fix
 
-Current release **v3.3.3** · 📄 Papers: [design — what small models can't do for themselves](https://doi.org/10.48550/arXiv.2610.02001) · [measurement — five harnesses, 0.75B–4.7B](https://doi.org/10.48550/arXiv.2611.21407) · actively maintained ([CHANGELOG](CHANGELOG.md)) · one-click offline mode · CI builds Linux/macOS artifacts · 838 tests
+Set `replay_reasoning` to `true` in the `local_backend` section of
+`~/.ollama_agent/config.json` or `$MINGBIRD_HOME/config.json`. Keep your
+existing server URL and other settings. This example uses a local
+OpenAI-compatible server on port 8080.
 
-**English UI (dark theme)**
+```json
+{
+  "local_backend": {
+    "type": "openai",
+    "base_url": "http://127.0.0.1:8080/v1",
+    "replay_reasoning": true
+  }
+}
+```
 
-![English UI](docs/assets/screenshot-app-en.png)
+If your chat template requires `chat_template_kwargs.preserve_thinking`,
+add `"preserve_thinking": true` alongside `"replay_reasoning": true`.
 
-**中文界面 / Chinese UI (light theme)**
+The CLI sends the field only to the same model at the same endpoint during
+the current task. It accepts `127.0.0.1`, `localhost` and `::1` for this
+feature. Use a trusted local server because a proxy can forward requests.
+The field counts toward the context limit. The CLI keeps it in memory and
+omits it from saved sessions, transcripts and checkpoints.
 
-![Chinese UI](docs/assets/screenshot-app.png)
+[Regression tests](tests/test_issue9_tool_reasoning.py) cover streaming and
+non-streaming responses, consecutive tool calls, history compaction and
+changes of model or endpoint.
+
+## About Mingbird
+
+Mingbird is a local agent that lets small language models work with files,
+run commands and call tools. The benchmarks below describe the upstream
+versions used in the [design study](https://doi.org/10.48550/arXiv.2610.02001)
+and [five-harness comparison](https://doi.org/10.48550/arXiv.2611.21407).
+
+**Upstream snapshot** · Current release **v3.3.3** · 838 tests in the [upstream changelog](CHANGELOG.md) · [English desktop preview](docs/assets/screenshot-app-en.png)
+
+Apache-2.0 · Windows 10/11 · Linux & macOS (experimental)
 
 ## What makes it different
 
@@ -54,13 +85,13 @@ This is not a lonely observation. Recent public work points the same way — gua
 - **Thinking depth you choose (v3.3.2)** — five levels (default / off / low / medium / high) in one picker; each backend gets the field spelling it actually honors, so the switch works on Ollama, OpenAI-compatible local servers, and cloud endpoints alike.
 - **Chat or task, without the guesswork (v3.3.3)** — say "use tools" or "make me a …" and it is always a task. A short line with no evidence either way is no longer guessed into chat mode with the tools removed: the model sees the full tool surface and decides — chit-chat ends in one turn, a task starts right away.
 - **Drag-and-drop / paste attachments** — drop a file into the chat or press Ctrl+V: clipboard files and screenshots become attachments on the spot, sent along with your instruction.
-- **Voice input out of the box, Chinese & English** — the installer bundles two local STT models (pure CPU, ~20× real time); a 中/EN toggle by the mic; it stops automatically when you stop talking.
-- **Task time-box (off by default)** — type `40` / `1.5h` / `half an hour` into the box, or write "限时 40 分钟" (or "timebox 40 minutes") right in the task description (auto-detected, highest priority); the harness nudges the run to wind down as the deadline approaches. Local-model users care about wall-clock time.
+- **Voice input** — the installer includes local speech recognition for English and Chinese. Select the language next to the microphone. Recording stops when you finish speaking.
+- **Task time limit** — enter `40`, `1.5h` or `half an hour` in the time box. You can also write "timebox 40 minutes" in the task description. That instruction takes priority. The agent starts wrapping up as the deadline approaches.
 - **Session memory** — history persists locally; searchable and replayable.
 - **Multiple local engines** — Ollama is the default (auto-started, keep-alive, five-level thinking depth), and any OpenAI-compatible local server works too: pick **LM Studio** (`:1234/v1`), **llama.app** — the official llama.cpp desktop app (`:9931/v1`), **llama-server** (`:8080/v1`) or a custom endpoint in Settings. Streaming, thinking-channel separation (inline `<think>` tags are stripped live, even torn across stream chunks) and tool calls work across engines.
 - **Model auto-detection** — whatever your engine has loaded is what you use, up to 1M context.
 - **Skills & MCP** — 17 built-in skills (11 coding + 6 universal: files, web research, doc digest, Word/Excel, images) load on demand; drop your own .md into `~/.ollama_agent/skills/`; MCP servers are plain JSON config. The bundled Python runtime (`run_python`) backs the office/image skills — no Python or Office install needed.
-- Bilingual UI (English / 中文).
+- The interface supports English and Chinese.
 - **Web UI (experimental)** — the same agent in your browser, local-only, 127.0.0.1 only ([guide](docs/webui.md)).
 - **One-click installer**, or run from source.
 
@@ -89,20 +120,20 @@ Four harnesses × four open models (2B–35B) × 18 real tasks = 288 cells, one 
 | Benchmark | Result in one line |
 |---|---|
 | LRAB-288 | overall 0.886 vs goose 0.631 / opencode 0.479 / agent-mini 0.405 |
-| τ²-bench, 3 domains | retail 0.763 / airline 0.740 / telecom 1.000 — first or tied-first in every domain |
+| tau2-bench, 3 domains | retail 0.763 / airline 0.740 / telecom 1.000 — first or tied-first in every domain |
 | Frontier-model probe | same hosted model in all four harnesses: 0.997 vs 0.989 / 0.925 / 0.478 |
 
 ![By model size](docs/assets/lrab_by_model.png)
 
 - **The 2B column is the story**: 0.821 vs 0.017–0.271 — the only harness of the four with no small-model cliff, and 2B is the size an iGPU laptop runs comfortably. The cliff is not one family's quirk: the whole matrix was re-run on a second small model (`qwen3.5:2b`) and reproduces, 0.779 vs 0.017 / 0.096 / 0.239 ([`family_qwen352b_2609.csv`](benchmarks/family_qwen352b_2609.csv)).
 
-![τ²-bench pass rate by domain and harness](docs/assets/tau2_headline.png)
+![tau2-bench pass rate by domain and harness](docs/assets/tau2_headline.png)
 
 - **Pin the model, swap the harness**: all four harnesses ran the same 18 tasks against one hosted frontier model (temperature 0, thinking off, through a local shim — no harness modified). Result: 0.997 / 0.989 / 0.925 / 0.478 — a defective scaffold buries more than half of a frontier model's measured capability. Read narrowly: the three well-formed scaffolds sit within 0.07 of each other, and between intact harnesses the model is still the bigger lever.
 
 ![Same 18 tasks: local 4B model vs one hosted frontier model, per harness](docs/assets/probe_vs_local.png)
 
-**Full tables, significance tests, and per-cell raw data are public** in [benchmarks/](benchmarks/README.md) — including all 288 cells as CSV ([`lrab_scores.csv`](benchmarks/lrab_scores.csv)) and τ² per-trial manifests ([`tau2/`](benchmarks/tau2)). Reproduce any single cell in ~30 minutes on one machine: **[benchmarks/reproduce_one.md](benchmarks/reproduce_one.md)**. For the ladder: the held-out tasks, their fixtures and the deterministic scorer are in this repo ([`bench/lrab/tasks_heldout/`](bench/lrab/tasks_heldout/), [`bench/lrab/scoring/`](bench/lrab/scoring/)); every run's transcript and working directory are available on request (the paper's data-availability statement has the details).
+The [benchmark archive](benchmarks/README.md) includes full tables, significance tests, [all 288 scores](benchmarks/lrab_scores.csv) and [tau2 trial manifests](benchmarks/tau2). You can [reproduce one cell](benchmarks/reproduce_one.md) in about 30 minutes on one machine. For the ladder study, see the [held-out tasks and fixtures](bench/lrab/tasks_heldout/) and the [scoring code](bench/lrab/scoring/). The paper's data availability statement explains how to request transcripts and working directories.
 
 ## Hardware
 
@@ -117,7 +148,18 @@ In the ladder study, all four model sizes from 0.75B to 4.7B fit entirely in one
 
 ## Getting started
 
-Mingbird runs in **four ways** — same engine everywhere, pick what fits:
+### Run this fork
+
+With Python 3.12 and a virtual environment active, run these commands from
+the repository root. Replace `MODEL_ID` with the model name your local server
+reports and `WORKDIR` with an existing directory where the agent can work.
+
+```sh
+python -m pip install -r requirements.txt
+python ollama_agent.py MODEL_ID --chat WORKDIR
+```
+
+### Other ways to run Mingbird
 
 | You want | How |
 |---|---|
@@ -179,11 +221,13 @@ switches back to a local model at any time.
 `cloud` section works for any OpenAI-compatible endpoint:
 
 ```json
-"cloud": {
-  "enabled": true,
-  "base_url": "https://api.example.com/v1",
-  "api_key": "your-key",
-  "model": "model-name"
+{
+  "cloud": {
+    "enabled": true,
+    "base_url": "https://api.example.com/v1",
+    "api_key": "your-key",
+    "model": "model-name"
+  }
 }
 ```
 
